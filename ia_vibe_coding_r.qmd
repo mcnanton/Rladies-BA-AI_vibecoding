@@ -29,6 +29,9 @@ output-file: index.html
 **Desarrolladora**\
 MinSal GCBA \| The Global Health Network
 
+**Organizadora** de RLadies+ Buenos Aires\
+**Colaboradora** en RLadies+ Global
+
 ::: {style="color: #555; line-height: 1.5;"}
 Ciencia de datos en el sector público\
 Proyectos basados en datos en red global de investigación en salud
@@ -630,17 +633,17 @@ Cualquier activo digital que afecte personas, proyectos o productos de una inves
 ##  {.center}
 
 ::: {style="font-size: 1.4em; text-align: center;"}
+Dónde se almacenan los datos es una decisión.\
+¿Es tu decisión?
+:::
+
+::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
 ¿Qué valor se espera que aportemos\
 en los proyectos en los que trabajamos?
 :::
 
 ::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
 ¿En qué vale la pena invertir tiempo?
-:::
-
-::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
-Dónde se almacenan los datos es una decisión.\
-¿Es tu decisión?
 :::
 
 ## ¡Gracias! {.smaller}

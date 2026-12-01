@@ -29,6 +29,9 @@ output-file: en.html
 **Developer**\
 MinSal GCBA \| The Global Health Network
 
+**Organizer** at RLadies+ Buenos Aires\
+**Contributor** at RLadies+ Global
+
 ::: {style="color: #555; line-height: 1.5;"}
 Data science in the public sector\
 Data-driven projects in a global health research network
@@ -647,17 +650,17 @@ Any digital asset that affects people, projects or products in a research settin
 ##  {.center}
 
 ::: {style="font-size: 1.4em; text-align: center;"}
+Where data is stored is a decision.\
+Is it your decision?
+:::
+
+::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
 What value are we expected to bring\
 to the projects we work on?
 :::
 
 ::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
 What is worth investing time in?
-:::
-
-::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
-Where data is stored is a decision.\
-Is it your decision?
 :::
 
 ## Thank you! {.smaller}
