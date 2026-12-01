@@ -1,0 +1,8 @@
+project:
+  type: default
+  output-dir: docs
+  render:
+    - ia_vibe_coding_r.qmd
+    - ia_vibe_coding_r_en.qmd
+
+editor: visual

@@ -1,0 +1,689 @@
+---
+title: "Generative AI and vibe coding in R&D"
+subtitle: "Tools, sensitive data and sustainability. Applications in R"
+author: "María Cristina Nanton"
+lang: en
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    footer: "Generative AI and vibe coding in R&D · [Versión en español](index.html)"
+    transition: fade
+    embed-resources: true
+    code-overflow: wrap
+    highlight-style: github
+output-file: en.html
+---
+
+## About me {.smaller .nostretch}
+
+:::::::: columns
+::: {.column width="30%"}
+![](img/perfil.jpg){width="270px" style="border-radius: 50%; aspect-ratio: 1; object-fit: cover;"}
+:::
+
+:::::: {.column width="70%"}
+::::: {style="padding-left: 1em;"}
+[**María Cristina Nanton**]{style="font-size: 1.6em;"}
+
+**Developer**\
+MinSal GCBA \| The Global Health Network
+
+::: {style="color: #555; line-height: 1.5;"}
+Data science in the public sector\
+Data-driven projects in a global health research network
+:::
+
+::: {style="margin-top: 1em; font-size: 0.85em;"}
+[mcnanton\@gmail.com](mailto:mcnanton@gmail.com) \| [Linkedin](https://www.linkedin.com/in/mar%C3%ADa-cristina-n-920170126/) \| [Web](https://mcnanton.github.io/)
+:::
+:::::
+::::::
+::::::::
+
+::: notes
+45 min of content and 15 of questions. 25 slides and 5 section title slides.
+Rough timing: opening 3 min, R tools 11 min, quality 8 min, data 19 min (prior decisions 6, R project 10, organization 3), closing 4 min.
+Thread: more autonomy makes two questions more important, can I trust what it produces and what data can it see.
+:::
+
+## ... vibe coding? {.smaller}
+
+::: {style="font-style: italic; border-left: 6px solid #999; padding-left: 0.8em; margin-top: 0.4em;"}
+There's a new kind of coding I call "vibe coding", where you fully give in to the vibes, embrace exponentials, and **forget that the code even exists**. \[…\]
+
+I "Accept All" always, **I don't read the diffs anymore**. When I get error messages I just copy paste them in with no comment, usually that fixes it. \[…\]
+
+I'm building a project or webapp, but it's not really coding - I just see stuff, say stuff, run stuff, and copy paste stuff, and **it mostly works**.
+:::
+
+::: {style="text-align: right; font-size: 0.8em; margin-top: 0.8em;"}
+Andrej Karpathy, Twitter, February 2025 (emphasis mine)
+:::
+
+::: fragment
+If I don't read the diffs anymore, how do I know what it did is right?\
+And if the tool sees my whole project, what is it seeing?
+:::
+
+# AI tools in R
+
+## The map {.smaller}
+
+| What it does | Tool | What the model sees |
+|------------------|---------------------|--------------------------------|
+| Autocomplete as you type | GitHub Copilot in RStudio | The open file (and others in the project) |
+| Talk to models from code | `ellmer` | Whatever you send it |
+| Assistants in the editor | `gander`, `chores` | The selection and environment context |
+| Give it context from your session | `btw` | Objects, package documentation |
+| Connect agents to your R session | `mcptools` (MCP) | Whatever the tool lets it run |
+| Agent that reads, edits and runs | Claude Code in the RStudio or Positron terminal | The whole project directory |
+
+::: fragment
+The further down the table, the more autonomy the tool has and the more it can see. That makes two questions more important: can I trust what it produces? and what data can it see?
+:::
+
+## Assistants in the editor: Copilot, `gander`, `chores` {.smaller}
+
+:::::: columns
+::: {.column width="34%"}
+**GitHub Copilot**
+
+*Tools → Global Options → Copilot*, enable it and connect your GitHub account
+
+``` r
+# 30-day readmission rate
+# by service, only n >= 10
+```
+
+The comment works as a request; `Tab` accepts the suggestion.
+:::
+
+::: {.column width="33%"}
+**gander**
+
+``` r
+options(.gander_chat =
+  ellmer::chat_anthropic())
+```
+
+Select code, use a keyboard shortcut and ask for something like "plot this". It looks at your objects, so it uses your real column names.
+:::
+
+::: {.column width="33%"}
+**chores**
+
+``` r
+options(.chores_chat =
+  ellmer::chat_anthropic())
+```
+
+Helpers for repetitive tasks: converting errors to `cli`, migrating tests to `testthat` 3, documenting with `roxygen`. You can write your own.
+:::
+::::::
+
+::: {.fragment style="margin-top: 0.6em;"}
+On RStudio Server or Workbench, Copilot only works if whoever runs the server enables it (`copilot-enabled=1`). Even here, the decision belongs to the organization.
+:::
+
+::: {style="text-align: right; font-size: 0.7em;"}
+[Copilot in RStudio](https://docs.posit.co/ide/user/ide/guide/tools/copilot.html) · [gander](https://simonpcouch.github.io/gander/) · [chores](https://simonpcouch.github.io/chores/)
+:::
+
+## `ellmer`: LLMs from R {.smaller}
+
+::::: columns
+::: {.column width="50%"}
+``` r
+library(ellmer)
+
+# API key in .Renviron: ANTHROPIC_API_KEY=...
+chat <- chat_anthropic()
+chat$chat("How do I add a subtitle in ggplot2?")
+
+# Same code, local model with Ollama
+chat_local <- chat_ollama(model = "llama3.2")
+chat_local$chat("Explain what pivot_wider() does")
+```
+:::
+
+::: {.column width="50%"}
+``` r
+# Extract structured data from free text
+reason_type <- type_object(
+  reason  = type_string(),
+  urgency = type_enum(c("low", "medium", "high"))
+)
+
+chat_local$chat_structured(
+  "Visit for chest pain lasting 2 hours",
+  type = reason_type
+)
+```
+:::
+:::::
+
+- One package for many providers: Anthropic, OpenAI, Google, Ollama
+- Switching to a local model takes one line, which helps when the text is sensitive
+- `gander` and `chores` use `ellmer`, so they can use a local model too
+
+::: {style="text-align: right; font-size: 0.7em;"}
+[ellmer.tidyverse.org](https://ellmer.tidyverse.org)
+:::
+
+## Claude Code in the RStudio or Positron terminal {.smaller}
+
+::::: columns
+::: {.column width="45%"}
+- It's an agent: it reads the project, edits files, runs commands and checks the result
+- It opens in the *Terminal* tab of RStudio (or Positron), in the project folder
+- RStudio runs the code and Claude Code writes it; both work on the same files
+:::
+
+::: {.column width="55%"}
+``` bash
+# RStudio terminal, at the project root
+claude
+```
+
+``` text
+> Read R/cleaning.R and add testthat tests
+  for the recode_service() function.
+  Don't read anything in data/.
+
+● Read(R/cleaning.R)
+● Write(tests/testthat/test-cleaning.R)
+● Bash(Rscript -e "testthat::test_dir('tests/testthat')")
+  [ FAIL 0 | PASS 6 ]
+```
+:::
+:::::
+
+## Giving the model your session: `btw` and `mcptools` {.smaller}
+
+::::: columns
+::: {.column width="55%"}
+``` r
+# btw: describes objects and docs, and copies it to the clipboard
+btw::btw(discharges, "{dplyr}",
+         "How do I compute mean length of stay by service?")
+```
+
+``` bash
+# mcptools: register R as an MCP server in Claude Code
+claude mcp add -s "user" r-mcptools -- \
+  Rscript -e "mcptools::mcp_server()"
+```
+
+``` r
+# in .Rprofile, to expose the interactive session
+mcptools::mcp_session()
+```
+:::
+
+::: {.column width="45%"}
+With this, the agent can run code in your open session, look at objects and read the docs for your packages.
+
+::: fragment
+It can also see your data:
+
+- a data frame description can include real values, so check the clipboard before pasting
+- if `patients` is loaded in the session, the agent can run `head(patients)`, and those rows travel to the provider
+:::
+:::
+:::::
+
+::: {style="text-align: right; font-size: 0.7em;"}
+[btw](https://posit-dev.github.io/btw/) · [mcptools](https://posit-dev.github.io/mcptools/) · [S. Couch, "How I'm using Claude Code to write R code"](https://simonpcouch.com/blog/2025-07-17-claude-code-2/)
+:::
+
+# Can I trust what it produces?
+
+## Does it make up references? {.smaller .nostretch}
+
+![](img/zou_referencias_inventadas.png){fig-align="center" width="85%"}
+
+::: fragment
+In 2023, ChatGPT made up more than half of the references it cited. With the same request, 2026 models hardly make any up, though some small models still do.
+:::
+
+::: {style="text-align: right; font-size: 0.6em;"}
+Queen, O. and Zou, J. (2026). [*The shelf life of LLM findings*](https://zou-group.github.io/llm-claims-shelf-life/). Stanford University.\
+Walters, W. H. and Wilder, E. I. (2023). [Fabrication and errors in the bibliographic citations generated by ChatGPT](https://doi.org/10.1038/s41598-023-41032-5). *Scientific Reports*, 13, 14045.
+:::
+
+::: notes
+Blue trend line: share of fabricated references by model release date. Black diamond: the reproduction of the original study with GPT-3.5 (59%). The red line marks when the finding stops holding (April 2026). Qwen3.7-Flash, top right, fabricates 69%.
+Point: what we read about AI goes stale fast and depends on the model. Test with your own cases.
+:::
+
+## Evaluating what it produces {.smaller}
+
+::: {style="margin-bottom: 0.8em;"}
+Most of us who analyze data come from sociology, psychology, political science or communication. We learned to program to answer questions, and hardly anyone taught us to write tests.
+:::
+
+::::: columns
+::: {.column width="50%"}
+A script that runs without errors can be computing something else:
+
+- a `join` that duplicates rows
+- `NA`s dropped without warning
+- a rate with the wrong denominator
+
+And generated code looks right: tidy names, comments, tidyverse style.
+:::
+
+::: {.column width="50%"}
+Some practices that help:
+
+::: incremental
+- Read the diff, especially filters, joins and groupings
+- Ask the model for `testthat` tests on cases you know
+- Compare against a result you already know (a published total, a hand calculation)
+- Work reproducibly: `renv`, Quarto, `{targets}`
+:::
+:::
+::::: 
+
+::: {.fragment style="margin-top: 0.6em;"}
+The same tool can write the tests, as in the Claude Code example. Deciding which cases to test and whether the result makes sense is still our job.
+:::
+
+##
+
+![](img/comic.jpg){fig-align="center"}
+
+## Don't be a "meat proxy" {.smaller}
+
+![](img/gruhn_meatproxy.png){fig-align="center" width="65%" style="border: 1px solid #ddd; box-shadow: 0 2px 8px rgba(0,0,0,0.15);"}
+
+::: {style="font-style: italic; border-left: 6px solid #999; padding-left: 0.8em; margin-top: 0.6em;"}
+By all means, prompt AI. But don't just relay the output. Read it, understand it, validate it, and then write a response in your own words (a decent certificate that you've done the prior steps). Making that effort is value you can add.
+:::
+
+::: {style="text-align: right; font-size: 0.8em; margin-top: 0.4em;"}
+Niklas Gruhn, "[Don't be a meat proxy](https://gruhn.me/blog/2026-08-03/)", August 3, 2026
+:::
+
+# What data can it see?
+
+## Cloud or local {.smaller}
+
+::::: columns
+::: {.column width="50%"}
+**In the cloud**: Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google), Copilot (Microsoft/GitHub)
+
+- Easy to start, frontier models, lots of compute
+- Costs money (tokens or subscription) and needs internet
+- Your data travels to the provider
+:::
+
+::: {.column width="50%"}
+**Open models on your own infrastructure**: Llama, Gemma, gpt-oss, Mistral, Qwen, DeepSeek, via [Ollama](https://ollama.com) or similar
+
+- Data never leaves your machine or server
+- No per-use cost, works offline
+- Harder to set up, needs memory or a GPU, slower
+:::
+:::::
+
+::: {.fragment style="margin-top: 0.8em; text-align: center;"}
+To choose: cost, speed, hardware and privacy.
+:::
+
+::: notes
+The first decision about data is where the model runs.
+:::
+
+::: {style="text-align: right; font-size: 0.7em;"}
+Based on L. D. Verde Arregoitia, [*LLMs in the R Space*](https://luisdva.github.io/llmsr-book/ld-RLadies-slides/slidesLV.html) (R-Ladies Gaborone, 2025)
+:::
+
+## Before you start {.smaller}
+
+::::: columns
+::: {.column width="45%"}
+**The regulatory floor**
+
+- By region: from very detailed frameworks to general regulation with no AI-specific guidance
+- Institutional: it may or may not exist
+- The absence of a rule that forbids something doesn't make it safe or ethical
+:::
+
+::: {.column width="55%"}
+**Your own floor**
+
+::: incremental
+1.  What kind of data is it? Classify it before opening the chat: public, internal or confidential. Could someone's identity be reconstructed?
+2.  With which tool? One approved by your institution, under a contract that prohibits training on your data.
+3.  Who authorized it? For patient or participant data, an ethics committee and a data agreement before you start.
+:::
+:::
+:::::
+
+::: {style="text-align: right; font-size: 0.7em;"}
+Source: ["Cuidado con lo que le confIAs" (in Spanish), AEPD, 2026](https://www.aepd.es/prensa-y-comunicacion/notas-de-prensa/aepd-publica-decalogo-recomendaciones-proteger-privacidad-al-usar-ia)
+:::
+
+## Where data can leak {.smaller}
+
+::::: columns
+::: {.column width="50%"}
+**What data?**
+
+*Confidential*
+
+- Credentials and keys: in `.Renviron`, in the code, in a screenshot
+- Databases and spreadsheets with personal data
+- Medical records, results, samples
+
+*Internal*
+
+- Details about projects or the organization
+- Internal code, protocols and documents
+:::
+
+::: {.column width="50%"}
+**Through where?**
+
+- The prompt: "let me paste the table so you can help me"
+- The directory: an agent with access to the folder reads everything in it
+- The session: `head()`, `glimpse()`, an error that prints the row that failed
+- The terms of service: the provider stores what you send and, depending on the plan, trains on it
+- What the AI generates: apps with a public URL, repos with credentials inside
+:::
+:::::
+
+## Examples of university policies {.smaller}
+
+:::::: columns
+::: {.column width="33%"}
+[**Harvard**](https://www.huit.harvard.edu/ai/guidelines)
+
+- Nothing confidential in public tools: research data, medical information, personnel records (not even for meeting minutes!)
+- With default settings, whatever you share is not private
+- Approved tools, licensed by the university, specifically for sensitive data
+:::
+
+::: {.column width="36%"}
+[**Penn State**](https://researchsupport.psu.edu/orp/education/generative-ai-in-research/)
+
+- De-identification is not foolproof: AI can infer identities
+- Metadata identifies too: file names, geolocation, dates
+- Nothing identifiable without IRB approval
+- Participants' consent if generative AI is used to process their data
+:::
+
+::: {.column width="30%"}
+[**Sheffield**](https://sheffield.ac.uk/rpi/pgr/guidance-pgrs-use-genai)
+
+- Sensitive or proprietary data: commercial AI tools are prohibited
+- [Self-guided risk and use assessment tool](https://shef.qualtrics.com/jfe/form/SV_djv3Eom5ZrQum6a)
+:::
+::::::
+
+# Working safely in an R project
+
+## What enters the context leaves your machine {.smaller}
+
+Everything the model reads travels to the provider. In an R project, that can be `head(patients)`, a `readRDS("data/...")`, the `.Rhistory`, rendered HTML with tables, the `_freeze/` folder or an error that prints the row that failed.
+
+::: fragment
+The goal is for the model to see code, schemas and aggregate results, and never rows of data.
+:::
+
+::: fragment
+There are four layers for this, and each one covers what the previous one lets through:
+
+1.  Instructions in `CLAUDE.md`. Easy to write, but the model may not follow them.
+2.  Permissions and *hooks*. They block actions before they happen, but only the ones you anticipated.
+3.  Architecture. The data isn't where the agent works.
+4.  Ways of working. Scripts and pipelines that return aggregates.
+:::
+
+::: {style="text-align: right; font-size: 0.7em;"}
+Adapted to R from ["Claude para ML sin ver los datos"](https://claude.ai/artifact/KB32zKwF5VhzxwDP6tzEtE) (in Spanish)
+:::
+
+## 1. `CLAUDE.md` for an R project {.smaller}
+
+``` markdown
+# Data privacy (mandatory)
+
+## What you can see
+- Code in R/, scripts/, tests/ and the .qmd files (without rendered outputs)
+- The schema of each dataset: schemas/*.yaml
+- Synthetic samples: samples/*.parquet (same structure, fake data)
+- Aggregate reports: reports/*.json
+
+## What you never do
+- Don't read or print anything in data/. No head(), no glimpse(), no View().
+- To answer questions about the data, write a script in scripts/tmp/
+  that returns ONLY aggregates with n >= 10. I run it and give you the result.
+- In tests, use samples/, never real data.
+
+## Why
+This is patient data. Everything you read enters the context and leaves this machine.
+```
+
+::: fragment
+Explaining why helps the model comply. Still, with personal data, complying most of the time isn't enough.
+:::
+
+## 2. Permissions and hooks {.smaller}
+
+::::: columns
+::: {.column width="45%"}
+``` json
+// .claude/settings.json
+{
+  "permissions": {
+    "deny": [
+      "Read(./data/**)",
+      "Read(./**/*.rds)",
+      "Read(./**/*.RData)",
+      "Read(./.Rhistory)",
+      "Read(./_freeze/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Bash",
+      "hooks": [{
+        "type": "command",
+        "command": "Rscript .claude/hooks/block_data.R"
+      }]
+    }]
+  }
+}
+```
+:::
+
+::: {.column width="55%"}
+``` r
+# .claude/hooks/block_data.R
+event <- jsonlite::fromJSON(file("stdin"))
+cmd <- event$tool_input$command %||% ""
+
+touches_data <- grepl("data/|\\.csv|\\.rds|\\.parquet", cmd)
+reads <- grepl("\\b(cat|head|tail|less)\\b|read_csv|read_parquet", cmd)
+
+if (touches_data && reads) {
+  message("Blocked: raw data is not read. ",
+          "Write a script that returns aggregates.")
+  quit(status = 2)  # 2 = block; the message reaches the agent
+}
+quit(status = 0)
+```
+
+::: fragment
+This command still gets past the hook, because it uses none of the words it looks for:
+
+`Rscript -e 'print(readRDS("data/raw/discharges.rds"))'`
+:::
+:::
+:::::
+
+## 3. Keeping data away from where the agent works {.smaller}
+
+::::: columns
+::: {.column width="45%"}
+``` text
+my-project/
+├── R/            functions       sees
+├── tests/        testthat        sees
+├── schemas/      types, ranges   sees
+├── samples/      synthetic       sees
+├── reports/      aggregates      sees
+├── scripts/tmp/  throwaway       writes
+└── data/         real data       not here
+```
+
+The agent works in a folder, a container or another machine where `data/` doesn't exist. To write correct code, the structure of the data is enough: a schema and a few synthetic rows (for example with `{synthpop}`).
+:::
+
+::: {.column width="55%"}
+``` yaml
+# schemas/discharges.yaml
+dataset: discharges
+approx_rows: 250000
+columns:
+  patient_id:      { type: character, pii: true }
+  age:             { type: integer, range: [0, 105] }
+  service:         { type: factor, levels: [medicine, surgery, pediatrics] }
+  length_of_stay:  { type: integer, range: [0, 365], missing: "~2%" }
+  readmission_30d: { type: logical, positives: "~9%" }
+```
+
+::: fragment
+Aggregates can also identify people: the mean of a group of one person is that person's data. That's why groups with fewer than 10 cases are suppressed.
+:::
+:::
+:::::
+
+## 4. Ask for the script, not the data {.smaller}
+
+::::: columns
+::: {.column width="55%"}
+``` r
+# scripts/tmp/2026-11-19_readmission.R  (throwaway)
+# question: does readmission vary by service and age?
+library(dplyr)
+MIN_N <- 10
+
+arrow::read_parquet(
+  "data/discharges.parquet",
+  col_select = c(service, age, readmission_30d)
+) |>
+  mutate(age_group = cut(age, c(-1, 17, 40, 65, 105))) |>
+  summarise(n = n(), rate = mean(readmission_30d),
+            .by = c(service, age_group)) |>
+  filter(n >= MIN_N) |>
+  jsonlite::toJSON() |>
+  print()
+```
+:::
+
+::: {.column width="45%"}
+- Writing a script for a one-off question used to take a while, and looking at the data was faster
+- Now it takes seconds, so ask for the script, review it and run it on the data side
+- A short script answers both questions of the talk: it's quick to review (does it print rows? does it apply `MIN_N`?) and it shows no data
+
+::: fragment
+If the same question comes back three times, the script moves to `R/` with a test and joins a `{targets}` pipeline that writes `reports/*.json`.
+:::
+:::
+:::::
+
+## Easy for me, hard at scale {.smaller}
+
+::::: columns
+::: {.column width="50%"}
+**Individual project, no sensitive data**
+
+- A `CLAUDE.md`, a `settings.json` and synthetic data take an afternoon
+- You choose the tool, the plan and the model
+- If something fails, the impact is limited and you see it
+:::
+
+::: {.column width="50%"}
+**Organization with sensitive data**
+
+::: incremental
+- Each person has their own machine, tool and plan (free? does it train on the data?)
+- Instructions can't be audited and local files can be changed
+- You need contracts with no training, managed configuration users can't change, and environments where data lives separately
+- Plus budget, training and someone accountable
+:::
+:::
+:::::
+
+::: notes
+Bring back the Copilot on RStudio Server example: even there, the decision belonged to whoever runs the server.
+:::
+
+## Questions to take to your organization {.smaller}
+
+::: incremental
+- Are there approved AI tools? Under what contract?
+- Where does sensitive data live, and who can connect an agent to it?
+- Is there a separate environment (server, container) to run analyses on real data?
+- Who reviews what gets published: dashboards, apps, repos?
+- Is a local model available for tasks with sensitive text?
+- If none of this exists, who should decide it?
+:::
+
+# Reflections
+
+## If what you do with AI will have real impact
+
+Any digital asset that affects people, projects or products in a research setting calls for assessing:
+
+- Sustainability in the medium (or short!) term: who maintains it, understands it and pays for it
+- Security, sensitivity and institutional risk
+- **Your own knowledge gaps about the problem you're tackling with AI**
+
+##  {.center}
+
+::: {style="font-size: 1.4em; text-align: center;"}
+What value are we expected to bring\
+to the projects we work on?
+:::
+
+::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
+What is worth investing time in?
+:::
+
+::: {.fragment style="font-size: 1.4em; text-align: center; margin-top: 0.8em;"}
+Where data is stored is a decision.\
+Is it your decision?
+:::
+
+## Thank you! {.smaller}
+
+::::: columns
+::: {.column width="50%"}
+**R and LLMs**
+
+- [*LLMs + R*](https://luisdva.github.io/llmsr-book/), L. D. Verde Arregoitia (in Spanish)
+- [ellmer](https://ellmer.tidyverse.org) · [btw](https://posit-dev.github.io/btw/) · [mcptools](https://posit-dev.github.io/mcptools/)
+- [gander](https://simonpcouch.github.io/gander/) · [chores](https://simonpcouch.github.io/chores/)
+- [Copilot in RStudio](https://docs.posit.co/ide/user/ide/guide/tools/copilot.html)
+- [S. Couch: Claude Code for writing R](https://simonpcouch.com/blog/2025-07-17-claude-code-2/)
+:::
+
+::: {.column width="50%"}
+**Data and evaluation**
+
+- [Claude para ML sin ver los datos](https://claude.ai/artifact/KB32zKwF5VhzxwDP6tzEtE) (layers, Python, in Spanish)
+- [The shelf life of LLM findings](https://zou-group.github.io/llm-claims-shelf-life/), Queen and Zou, 2026
+- [The lethal trifecta for AI agents](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/), S. Willison
+- [Common security risks in vibe-coded apps](https://www.wiz.io/blog/common-security-risks-in-vibe-coded-apps), Wiz
+- ["Cuidado con lo que le confIAs"](https://www.aepd.es/prensa-y-comunicacion/notas-de-prensa/aepd-publica-decalogo-recomendaciones-proteger-privacidad-al-usar-ia), AEPD (in Spanish)
+:::
+:::::
+
+::: {style="text-align: center; margin-top: 1em; font-size: 1.1em;"}
+**María Cristina Nanton** · [mcnanton\@gmail.com](mailto:mcnanton@gmail.com)
+:::
