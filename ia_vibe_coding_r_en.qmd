@@ -44,12 +44,6 @@ Data-driven projects in a global health research network
 ::::::
 ::::::::
 
-::: notes
-45 min of content and 15 of questions. 25 slides and 5 section title slides.
-Rough timing: opening 3 min, R tools 11 min, quality 8 min, data 19 min (prior decisions 6, R project 10, organization 3), closing 4 min.
-Thread: more autonomy makes two questions more important, can I trust what it produces and what data can it see.
-:::
-
 ## ... vibe coding? {.smaller}
 
 ::: {style="font-style: italic; border-left: 6px solid #999; padding-left: 0.8em; margin-top: 0.4em;"}
@@ -64,9 +58,16 @@ I'm building a project or webapp, but it's not really coding - I just see stuff,
 Andrej Karpathy, Twitter, February 2025 (emphasis mine)
 :::
 
-::: fragment
-If I don't read the diffs anymore, how do I know what it did is right?\
-And if the tool sees my whole project, what is it seeing?
+##  {.center}
+
+::: {style="font-size: 1.6em; text-align: center;"}
+If I don't read the diffs anymore,\
+how do I know what it did is right?
+:::
+
+::: {.fragment style="font-size: 1.6em; text-align: center; margin-top: 1em;"}
+And if the tool sees my whole project,\
+what is it seeing?
 :::
 
 # AI tools in R
@@ -74,16 +75,15 @@ And if the tool sees my whole project, what is it seeing?
 ## The map {.smaller}
 
 | What it does | Tool | What the model sees |
-|------------------|---------------------|--------------------------------|
-| Autocomplete as you type | GitHub Copilot in RStudio | The open file (and others in the project) |
-| Talk to models from code | `ellmer` | Whatever you send it |
-| Assistants in the editor | `gander`, `chores` | The selection and environment context |
-| Give it context from your session | `btw` | Objects, package documentation |
-| Connect agents to your R session | `mcptools` (MCP) | Whatever the tool lets it run |
-| Agent that reads, edits and runs | Claude Code in the RStudio or Positron terminal | The whole project directory |
+|----|----|----|
+| Autocomplete | Copilot in RStudio | The open file |
+| Talk to models from R | `ellmer` | What you send it |
+| Assistants in the editor | `gander`, `chores` | The selection and your environment |
+| Give the model your session | `btw`, `mcptools` | Objects, docs, code running in your session |
+| Agent in the terminal | Claude Code | The whole project |
 
 ::: fragment
-The further down the table, the more autonomy the tool has and the more it can see. That makes two questions more important: can I trust what it produces? and what data can it see?
+The further down, the more autonomy and the more access.
 :::
 
 ## Assistants in the editor: Copilot, `gander`, `chores` {.smaller}
@@ -135,44 +135,75 @@ On RStudio Server or Workbench, Copilot only works if whoever runs the server en
 
 ## `ellmer`: LLMs from R {.smaller}
 
-::::: columns
-::: {.column width="50%"}
+An R package for using language models. Everything starts with a `chat` object, which keeps the conversation:
+
+``` r
+library(ellmer)
+chat <- chat_anthropic()   # the API key goes in .Renviron
+```
+
+:::::: columns
+::: {.column width="33%"}
+**Chat**
+
+``` r
+live_console(chat)
+live_browser()
+```
+
+A chat in the R console or in the browser.
+:::
+
+::: {.column width="33%"}
+**Ask from code**
+
+``` r
+chat$chat("How do I add a
+  subtitle in ggplot2?")
+```
+
+The answer streams into the console.
+:::
+
+::: {.column width="34%"}
+**Keep the answer**
+
+``` r
+chat <- chat_anthropic(
+  echo = "none")
+summary <- chat$chat(
+  "Summarize this text: ...")
+```
+
+It comes back as text you can use in your analysis.
+:::
+::::::
+
+## `ellmer` for analysts: from free text to data {.smaller}
+
+Classify open-ended survey answers into categories:
+
 ``` r
 library(ellmer)
 
-# API key in .Renviron: ANTHROPIC_API_KEY=...
-chat <- chat_anthropic()
-chat$chat("How do I add a subtitle in ggplot2?")
-
-# Same code, local model with Ollama
-chat_local <- chat_ollama(model = "llama3.2")
-chat_local$chat("Explain what pivot_wider() does")
-```
-:::
-
-::: {.column width="50%"}
-``` r
-# Extract structured data from free text
-reason_type <- type_object(
-  reason  = type_string(),
-  urgency = type_enum(c("low", "medium", "high"))
+# 1. The open-ended answers, as people wrote them
+answers <- list(
+  "They took three hours to see me",
+  "The doctor explained everything very patiently"
 )
 
-chat_local$chat_structured(
-  "Visit for chest pain lasting 2 hours",
-  type = reason_type
+# 2. What you want to get from each answer
+categories <- type_object(
+  topic = type_enum(c("waiting", "treatment", "other")),
+  tone  = type_enum(c("positive", "negative"))
 )
+
+# 3. Ask a model that runs on your machine
+chat <- chat_ollama(model = "llama3.2")
+parallel_chat_structured(chat, answers, type = categories)
 ```
-:::
-:::::
 
-- One package for many providers: Anthropic, OpenAI, Google, Ollama
-- Switching to a local model takes one line, which helps when the text is sensitive
-- `gander` and `chores` use `ellmer`, so they can use a local model too
-
-::: {style="text-align: right; font-size: 0.7em;"}
-[ellmer.tidyverse.org](https://ellmer.tidyverse.org)
-:::
+It returns a table with one row per answer and one column per category (`topic`, `tone`).
 
 ## Claude Code in the RStudio or Positron terminal {.smaller}
 
@@ -202,69 +233,22 @@ claude
 :::
 :::::
 
-## Giving the model your session: `btw` and `mcptools` {.smaller}
-
-::::: columns
-::: {.column width="55%"}
-``` r
-# btw: describes objects and docs, and copies it to the clipboard
-btw::btw(discharges, "{dplyr}",
-         "How do I compute mean length of stay by service?")
-```
-
-``` bash
-# mcptools: register R as an MCP server in Claude Code
-claude mcp add -s "user" r-mcptools -- \
-  Rscript -e "mcptools::mcp_server()"
-```
-
-``` r
-# in .Rprofile, to expose the interactive session
-mcptools::mcp_session()
-```
-:::
-
-::: {.column width="45%"}
-With this, the agent can run code in your open session, look at objects and read the docs for your packages.
-
-::: fragment
-It can also see your data:
-
-- a data frame description can include real values, so check the clipboard before pasting
-- if `patients` is loaded in the session, the agent can run `head(patients)`, and those rows travel to the provider
-:::
-:::
-:::::
-
-::: {style="text-align: right; font-size: 0.7em;"}
-[btw](https://posit-dev.github.io/btw/) · [mcptools](https://posit-dev.github.io/mcptools/) · [S. Couch, "How I'm using Claude Code to write R code"](https://simonpcouch.com/blog/2025-07-17-claude-code-2/)
-:::
-
 # Can I trust what it produces?
 
 ## Does it make up references? {.smaller .nostretch}
 
-![](img/zou_referencias_inventadas.png){fig-align="center" width="85%"}
+![](img/zou_referencias_inventadas.png){fig-align="center" width="68%"}
 
-::: fragment
-In 2023, ChatGPT made up more than half of the references it cited. With the same request, 2026 models hardly make any up, though some small models still do.
-:::
+In 2023, ChatGPT made up more than half of the references it cited. With the same request, 2026 models hardly make any up, but some small models still do.
 
-::: {style="text-align: right; font-size: 0.6em;"}
+::: {style="text-align: right; font-size: 0.5em;"}
 Queen, O. and Zou, J. (2026). [*The shelf life of LLM findings*](https://zou-group.github.io/llm-claims-shelf-life/). Stanford University.\
 Walters, W. H. and Wilder, E. I. (2023). [Fabrication and errors in the bibliographic citations generated by ChatGPT](https://doi.org/10.1038/s41598-023-41032-5). *Scientific Reports*, 13, 14045.
 :::
 
-::: notes
-Blue trend line: share of fabricated references by model release date. Black diamond: the reproduction of the original study with GPT-3.5 (59%). The red line marks when the finding stops holding (April 2026). Qwen3.7-Flash, top right, fabricates 69%.
-Point: what we read about AI goes stale fast and depends on the model. Test with your own cases.
-:::
-
 ## Evaluating what it produces {.smaller}
 
-::: {style="margin-bottom: 0.8em;"}
-Most of us who analyze data come from sociology, psychology, political science or communication. We learned to program to answer questions, and hardly anyone taught us to write tests.
-:::
+Many of us who work in data analysis come from fields like sociology, psychology, political science or communication. We learned to program to answer questions, and few of us were taught to write tests.
 
 ::::: columns
 ::: {.column width="50%"}
@@ -272,41 +256,51 @@ A script that runs without errors can be computing something else:
 
 - a `join` that duplicates rows
 - `NA`s dropped without warning
-- a rate with the wrong denominator
-
-And generated code looks right: tidy names, comments, tidyverse style.
+- the wrong denominator
 :::
 
 ::: {.column width="50%"}
-Some practices that help:
+Practices that help:
 
-::: incremental
-- Read the diff, especially filters, joins and groupings
-- Ask the model for `testthat` tests on cases you know
-- Compare against a result you already know (a published total, a hand calculation)
-- Work reproducibly: `renv`, Quarto, `{targets}`
+- Read the diff: filters, joins, groupings
+- Ask for `testthat` tests on known cases
+- Compare with a result you already know
+- `renv`, Quarto, `{targets}`: to rerun the analysis and get the same result
 :::
-:::
-::::: 
-
-::: {.fragment style="margin-top: 0.6em;"}
-The same tool can write the tests, as in the Claude Code example. Deciding which cases to test and whether the result makes sense is still our job.
-:::
-
-##
-
-![](img/comic.jpg){fig-align="center"}
+:::::
 
 ## Don't be a "meat proxy" {.smaller}
 
 ![](img/gruhn_meatproxy.png){fig-align="center" width="65%" style="border: 1px solid #ddd; box-shadow: 0 2px 8px rgba(0,0,0,0.15);"}
 
 ::: {style="font-style: italic; border-left: 6px solid #999; padding-left: 0.8em; margin-top: 0.6em;"}
-By all means, prompt AI. But don't just relay the output. Read it, understand it, validate it, and then write a response in your own words (a decent certificate that you've done the prior steps). Making that effort is value you can add.
+By all means, prompt AI. But don't just relay the output. Read it, understand it, validate it, and then write a response in your own words (a decent certificate that you've done the prior steps). **Making that effort is value you can add.**
 :::
 
 ::: {style="text-align: right; font-size: 0.8em; margin-top: 0.4em;"}
 Niklas Gruhn, "[Don't be a meat proxy](https://gruhn.me/blog/2026-08-03/)", August 3, 2026
+:::
+
+##  {.nostretch}
+
+![](img/homogeneidad_fishburne.png){fig-align="center" width="90%"}
+
+::: {style="text-align: right; font-size: 0.7em;"}
+Tom Fishburne, "[AI-Generated Homogeneity](https://marketoonist.com)", marketoonist.com
+:::
+
+## What context do you need? {.smaller}
+
+Before asking AI for something:
+
+::: incremental
+1.  Write down what you already know: what the work is for, where the data comes from and what each row represents, who else knows about it, what the constraints are, whether you have trusted code to reference.
+2.  Write down what you expect: what you want to see, what you don't want to see and what the ideal outcome would be. For yourself, not for the agent: that way iterations don't end up shifting the goal.
+3.  Write what you know into a context file (for example `CLAUDE.md` or `AGENTS.md`): data sources, history, caveats and decisions.
+:::
+
+::: {style="text-align: right; font-size: 0.7em;"}
+Sharon Wang, "[What context do your AI agents actually need?](https://blog.sharons.site/what-context-do-your-ai-agents-actually-need/)", posit::conf 2026
 :::
 
 # What data can it see?
@@ -328,6 +322,7 @@ Niklas Gruhn, "[Don't be a meat proxy](https://gruhn.me/blog/2026-08-03/)", Augu
 - Data never leaves your machine or server
 - No per-use cost, works offline
 - Harder to set up, needs memory or a GPU, slower
+- For personal use your computer is enough; if other people depend on it, someone has to maintain it
 :::
 :::::
 
@@ -335,17 +330,13 @@ Niklas Gruhn, "[Don't be a meat proxy](https://gruhn.me/blog/2026-08-03/)", Augu
 To choose: cost, speed, hardware and privacy.
 :::
 
-::: notes
-The first decision about data is where the model runs.
-:::
-
-::: {style="text-align: right; font-size: 0.7em;"}
+::: {style="text-align: right; font-size: 0.55em;"}
 Based on L. D. Verde Arregoitia, [*LLMs in the R Space*](https://luisdva.github.io/llmsr-book/ld-RLadies-slides/slidesLV.html) (R-Ladies Gaborone, 2025)
 :::
 
 ## Before you start {.smaller}
 
-::::: columns
+:::::: columns
 ::: {.column width="45%"}
 **The regulatory floor**
 
@@ -354,7 +345,7 @@ Based on L. D. Verde Arregoitia, [*LLMs in the R Space*](https://luisdva.github.
 - The absence of a rule that forbids something doesn't make it safe or ethical
 :::
 
-::: {.column width="55%"}
+:::: {.column width="55%"}
 **Your own floor**
 
 ::: incremental
@@ -362,8 +353,8 @@ Based on L. D. Verde Arregoitia, [*LLMs in the R Space*](https://luisdva.github.
 2.  With which tool? One approved by your institution, under a contract that prohibits training on your data.
 3.  Who authorized it? For patient or participant data, an ethics committee and a data agreement before you start.
 :::
-:::
-:::::
+::::
+::::::
 
 ::: {style="text-align: right; font-size: 0.7em;"}
 Source: ["Cuidado con lo que le confIAs" (in Spanish), AEPD, 2026](https://www.aepd.es/prensa-y-comunicacion/notas-de-prensa/aepd-publica-decalogo-recomendaciones-proteger-privacidad-al-usar-ia)
@@ -445,8 +436,12 @@ There are four layers for this, and each one covers what the previous one lets t
 4.  Ways of working. Scripts and pipelines that return aggregates.
 :::
 
-::: {style="text-align: right; font-size: 0.7em;"}
-Adapted to R from ["Claude para ML sin ver los datos"](https://claude.ai/artifact/KB32zKwF5VhzxwDP6tzEtE) (in Spanish)
+## Defense in depth {.nostretch}
+
+![](img/capas_defensa_en.svg){fig-align="center" width="55%"}
+
+::: {style="text-align: center;"}
+If one layer fails, the next one stops it.
 :::
 
 ## 1. `CLAUDE.md` for an R project {.smaller}
@@ -474,9 +469,9 @@ This is patient data. Everything you read enters the context and leaves this mac
 Explaining why helps the model comply. Still, with personal data, complying most of the time isn't enough.
 :::
 
-## 2. Permissions and hooks {.smaller}
+## 2. Hard rules: permissions {.smaller}
 
-::::: columns
+:::::: columns
 ::: {.column width="45%"}
 ``` json
 // .claude/settings.json
@@ -489,44 +484,54 @@ Explaining why helps the model comply. Still, with personal data, complying most
       "Read(./.Rhistory)",
       "Read(./_freeze/**)"
     ]
-  },
-  "hooks": {
-    "PreToolUse": [{
-      "matcher": "Bash",
-      "hooks": [{
-        "type": "command",
-        "command": "Rscript .claude/hooks/block_data.R"
-      }]
-    }]
   }
 }
 ```
 :::
 
+:::: {.column width="55%"}
+A list of files Claude Code can't open with its reading tool. No programming needed.
+
+::: fragment
+But it only stops that tool. If Claude runs a terminal command that reads the file, the rule doesn't see it:
+
+`cat data/discharges.csv`
+
+That's what hooks are for.
+:::
+::::
+::::::
+
+## 2. Hard rules: hooks {.smaller}
+
+A script that Claude Code runs before every terminal command (registered in the same `.claude/settings.json`). This one blocks any command that mentions `data/` or `.csv` or `.rds` files.
+
+:::::: columns
 ::: {.column width="55%"}
 ``` r
 # .claude/hooks/block_data.R
 event <- jsonlite::fromJSON(file("stdin"))
 cmd <- event$tool_input$command %||% ""
 
-touches_data <- grepl("data/|\\.csv|\\.rds|\\.parquet", cmd)
-reads <- grepl("\\b(cat|head|tail|less)\\b|read_csv|read_parquet", cmd)
-
-if (touches_data && reads) {
-  message("Blocked: raw data is not read. ",
-          "Write a script that returns aggregates.")
-  quit(status = 2)  # 2 = block; the message reaches the agent
+# does it mention the data folder or data files?
+if (grepl("data/|\\.csv|\\.rds", cmd)) {
+  message("Blocked: ask for aggregates.")
+  quit(status = 2)  # 2 = block
 }
-quit(status = 0)
+quit(status = 0)    # 0 = let through
 ```
+:::
 
+:::: {.column width="45%"}
 ::: fragment
-This command still gets past the hook, because it uses none of the words it looks for:
+But the hook only sees the command, not what the script it runs does:
 
-`Rscript -e 'print(readRDS("data/raw/discharges.rds"))'`
+`Rscript scripts/tmp/peek.R`
+
+If `peek.R` opens the data and prints rows, it still gets through: the command doesn't mention `data/`.
 :::
-:::
-:::::
+::::
+::::::
 
 ## 3. Keeping data away from where the agent works {.smaller}
 
@@ -550,18 +555,16 @@ The agent works in a folder, a container or another machine where `data/` doesn'
 ``` yaml
 # schemas/discharges.yaml
 dataset: discharges
-approx_rows: 250000
+rows: 250000
 columns:
-  patient_id:      { type: character, pii: true }
-  age:             { type: integer, range: [0, 105] }
-  service:         { type: factor, levels: [medicine, surgery, pediatrics] }
-  length_of_stay:  { type: integer, range: [0, 365], missing: "~2%" }
-  readmission_30d: { type: logical, positives: "~9%" }
+  patient_id:     { type: character, pii: true }
+  age:            { type: integer, range: [0, 105] }
+  service:        { type: factor, levels: 3 }
+  length_of_stay: { type: integer, missing: "~2%" }
+  readmission_30d: { type: logical }
 ```
 
-::: fragment
-Aggregates can also identify people: the mean of a group of one person is that person's data. That's why groups with fewer than 10 cases are suppressed.
-:::
+The schema says which columns there are, of what type and in what range, without showing a single real value.
 :::
 :::::
 
@@ -569,39 +572,39 @@ Aggregates can also identify people: the mean of a group of one person is that p
 
 ::::: columns
 ::: {.column width="55%"}
-``` r
-# scripts/tmp/2026-11-19_readmission.R  (throwaway)
-# question: does readmission vary by service and age?
-library(dplyr)
-MIN_N <- 10
+You ask for the script, telling it only which columns there are:
 
-arrow::read_parquet(
-  "data/discharges.parquet",
-  col_select = c(service, age, readmission_30d)
-) |>
-  mutate(age_group = cut(age, c(-1, 17, 40, 65, 105))) |>
-  summarise(n = n(), rate = mean(readmission_30d),
-            .by = c(service, age_group)) |>
-  filter(n >= MIN_N) |>
-  jsonlite::toJSON() |>
-  print()
+``` r
+library(ellmer)
+chat <- chat_anthropic()
+chat$chat("I have a data frame `discharges` with
+  columns service and readmission_30d (logical).
+  Write tidyverse code that computes the
+  readmission rate by service, only for groups
+  with 10 or more cases.")
+```
+
+It returns something like this, which you run:
+
+``` r
+discharges |>
+  group_by(service) |>
+  summarise(n = n(), rate = mean(readmission_30d)) |>
+  filter(n >= 10)
 ```
 :::
 
 ::: {.column width="45%"}
 - Writing a script for a one-off question used to take a while, and looking at the data was faster
-- Now it takes seconds, so ask for the script, review it and run it on the data side
-- A short script answers both questions of the talk: it's quick to review (does it print rows? does it apply `MIN_N`?) and it shows no data
-
-::: fragment
-If the same question comes back three times, the script moves to `R/` with a test and joins a `{targets}` pipeline that writes `reports/*.json`.
-:::
+- Now it takes seconds, so ask for the script, review it and run it yourself
+- The model never saw a row: only the column names
+- The `filter(n >= 10)` is there because aggregates can also identify people: the mean of a group of one person is that person's data
 :::
 :::::
 
 ## Easy for me, hard at scale {.smaller}
 
-::::: columns
+:::::: columns
 ::: {.column width="50%"}
 **Individual project, no sensitive data**
 
@@ -610,7 +613,7 @@ If the same question comes back three times, the script moves to `R/` with a tes
 - If something fails, the impact is limited and you see it
 :::
 
-::: {.column width="50%"}
+:::: {.column width="50%"}
 **Organization with sensitive data**
 
 ::: incremental
@@ -619,12 +622,12 @@ If the same question comes back three times, the script moves to `R/` with a tes
 - You need contracts with no training, managed configuration users can't change, and environments where data lives separately
 - Plus budget, training and someone accountable
 :::
-:::
-:::::
+::::
+::::::
 
-::: notes
-Bring back the Copilot on RStudio Server example: even there, the decision belonged to whoever runs the server.
-:::
+##  {.center}
+
+![](img/tweet_adopcion_ia.png){fig-align="center" width="80%"}
 
 ## Questions to take to your organization {.smaller}
 
@@ -633,8 +636,8 @@ Bring back the Copilot on RStudio Server example: even there, the decision belon
 - Where does sensitive data live, and who can connect an agent to it?
 - Is there a separate environment (server, container) to run analyses on real data?
 - Who reviews what gets published: dashboards, apps, repos?
-- Is a local model available for tasks with sensitive text?
-- If none of this exists, who should decide it?
+- Is a local or suitable model available for tasks with sensitive text?
+- What material conditions do these practices need (licenses, servers, time to learn), and who funds them?
 :::
 
 # Reflections
@@ -646,6 +649,10 @@ Any digital asset that affects people, projects or products in a research settin
 - Sustainability in the medium (or short!) term: who maintains it, understands it and pays for it
 - Security, sensitivity and institutional risk
 - **Your own knowledge gaps about the problem you're tackling with AI**
+
+## 
+
+![](img/comic.jpg){fig-align="center"}
 
 ##  {.center}
 
@@ -679,14 +686,30 @@ What is worth investing time in?
 ::: {.column width="50%"}
 **Data and evaluation**
 
-- [Claude para ML sin ver los datos](https://claude.ai/artifact/KB32zKwF5VhzxwDP6tzEtE) (layers, Python, in Spanish)
 - [The shelf life of LLM findings](https://zou-group.github.io/llm-claims-shelf-life/), Queen and Zou, 2026
 - [The lethal trifecta for AI agents](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/), S. Willison
 - [Common security risks in vibe-coded apps](https://www.wiz.io/blog/common-security-risks-in-vibe-coded-apps), Wiz
 - ["Cuidado con lo que le confIAs"](https://www.aepd.es/prensa-y-comunicacion/notas-de-prensa/aepd-publica-decalogo-recomendaciones-proteger-privacidad-al-usar-ia), AEPD (in Spanish)
+- [What context do your AI agents actually need?](https://blog.sharons.site/what-context-do-your-ai-agents-actually-need/), S. Wang, posit::conf 2026
 :::
 :::::
 
-::: {style="text-align: center; margin-top: 1em; font-size: 1.1em;"}
-**María Cristina Nanton** · [mcnanton\@gmail.com](mailto:mcnanton@gmail.com)
+::: {style="text-align: center; margin-top: 0.8em; font-size: 0.9em;"}
+Thanks to Milagro Teruel for "Claude para ML sin ver los datos", which inspired the part on working safely in an R project.
 :::
+
+```{=html}
+<script>
+window.addEventListener("load", function () {
+  function updateFooter() {
+    var footer = document.querySelector(".reveal .footer");
+    if (!footer) return;
+    var i = Reveal.getIndices().h;
+    var n = Reveal.getHorizontalSlides().length;
+    footer.style.display = (i === 0 || i === n - 1) ? "" : "none";
+  }
+  if (Reveal.isReady()) updateFooter(); else Reveal.on("ready", updateFooter);
+  Reveal.on("slidechanged", updateFooter);
+});
+</script>
+```
